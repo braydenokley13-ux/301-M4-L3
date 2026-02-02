@@ -1,0 +1,864 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Model Risk & False Confidence | BOW Sports Capital</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800;900&display=swap');
+
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+
+  :root {
+    --bg: #0a0a0f;
+    --surface: #12121a;
+    --surface2: #1a1a26;
+    --surface3: #222233;
+    --accent: #c9a227;
+    --accent-dim: #8a7020;
+    --accent-glow: rgba(201, 162, 39, 0.15);
+    --red: #e74c3c;
+    --red-dim: rgba(231, 76, 60, 0.15);
+    --green: #2ecc71;
+    --green-dim: rgba(46, 204, 113, 0.15);
+    --text: #e8e6e3;
+    --text-dim: #8a8a9a;
+    --border: #2a2a3a;
+  }
+
+  body {
+    font-family: 'Inter', sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    min-height: 100vh;
+    overflow-x: hidden;
+  }
+
+  .grain {
+    position: fixed; top: 0; left: 0; width: 100%; height: 100%;
+    background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 256 256' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='noise'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23noise)' opacity='0.03'/%3E%3C/svg%3E");
+    pointer-events: none; z-index: 9999;
+  }
+
+  /* Header */
+  .header {
+    text-align: center;
+    padding: 40px 20px 20px;
+    border-bottom: 1px solid var(--border);
+  }
+  .header-track {
+    font-size: 11px; letter-spacing: 4px; text-transform: uppercase;
+    color: var(--accent); margin-bottom: 8px; font-weight: 600;
+  }
+  .header h1 {
+    font-size: clamp(24px, 5vw, 42px); font-weight: 900;
+    letter-spacing: -1px; margin-bottom: 6px;
+  }
+  .header h1 span { color: var(--accent); }
+  .header p {
+    color: var(--text-dim); font-size: 14px; font-style: italic;
+  }
+
+  /* Progress Bar */
+  .progress-wrap {
+    max-width: 700px; margin: 24px auto 0; padding: 0 20px;
+  }
+  .progress-labels {
+    display: flex; justify-content: space-between; margin-bottom: 6px;
+    font-size: 11px; letter-spacing: 2px; text-transform: uppercase;
+    color: var(--text-dim);
+  }
+  .progress-labels span.active { color: var(--accent); font-weight: 700; }
+  .progress-bar {
+    width: 100%; height: 4px; background: var(--surface3); border-radius: 2px;
+    overflow: hidden;
+  }
+  .progress-fill {
+    height: 100%; background: var(--accent); border-radius: 2px;
+    transition: width 0.6s ease;
+  }
+
+  /* Screens */
+  .screen { display: none; max-width: 800px; margin: 0 auto; padding: 30px 20px 60px; }
+  .screen.active { display: block; animation: fadeUp 0.4s ease; }
+
+  @keyframes fadeUp {
+    from { opacity: 0; transform: translateY(16px); }
+    to { opacity: 1; transform: translateY(0); }
+  }
+
+  /* Level Header */
+  .level-badge {
+    display: inline-block; padding: 4px 14px; border-radius: 20px;
+    font-size: 11px; letter-spacing: 3px; text-transform: uppercase;
+    font-weight: 700; margin-bottom: 12px;
+  }
+  .level-badge.l1 { background: var(--accent-glow); color: var(--accent); border: 1px solid var(--accent-dim); }
+  .level-badge.l2 { background: rgba(52,152,219,0.12); color: #3498db; border: 1px solid #2a6ea8; }
+  .level-badge.l3 { background: rgba(231,76,60,0.12); color: #e74c3c; border: 1px solid #a33527; }
+
+  .level-title {
+    font-size: clamp(20px, 4vw, 30px); font-weight: 800;
+    margin-bottom: 6px; letter-spacing: -0.5px;
+  }
+  .level-sub { color: var(--text-dim); font-size: 14px; margin-bottom: 28px; line-height: 1.5; }
+
+  /* Scenario Cards */
+  .scenario-card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 24px;
+    margin-bottom: 20px;
+  }
+  .scenario-card .q-num {
+    font-size: 11px; letter-spacing: 3px; text-transform: uppercase;
+    color: var(--accent); font-weight: 700; margin-bottom: 10px;
+  }
+  .scenario-card .context {
+    font-size: 13px; color: var(--text-dim); line-height: 1.6;
+    margin-bottom: 16px; padding: 14px;
+    background: var(--surface2); border-radius: 8px;
+    border-left: 3px solid var(--accent-dim);
+  }
+  .scenario-card .context strong { color: var(--text); }
+  .scenario-card .question {
+    font-size: 15px; font-weight: 600; margin-bottom: 16px; line-height: 1.5;
+  }
+
+  /* Options */
+  .options { display: flex; flex-direction: column; gap: 10px; }
+  .option-btn {
+    background: var(--surface2);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 14px 18px;
+    color: var(--text);
+    font-size: 14px;
+    text-align: left;
+    cursor: pointer;
+    transition: all 0.2s;
+    font-family: 'Inter', sans-serif;
+    line-height: 1.5;
+  }
+  .option-btn:hover:not(.locked) {
+    border-color: var(--accent);
+    background: var(--accent-glow);
+  }
+  .option-btn.correct {
+    border-color: var(--green);
+    background: var(--green-dim);
+  }
+  .option-btn.wrong {
+    border-color: var(--red);
+    background: var(--red-dim);
+    opacity: 0.7;
+  }
+  .option-btn.locked { cursor: default; }
+
+  /* Feedback */
+  .feedback {
+    margin-top: 14px; padding: 14px 18px;
+    border-radius: 8px; font-size: 13px; line-height: 1.6;
+    display: none;
+  }
+  .feedback.show { display: block; animation: fadeUp 0.3s ease; }
+  .feedback.correct-fb {
+    background: var(--green-dim); border: 1px solid rgba(46,204,113,0.3);
+  }
+  .feedback.wrong-fb {
+    background: var(--red-dim); border: 1px solid rgba(231,76,60,0.3);
+  }
+
+  /* Score */
+  .score-bar {
+    display: flex; align-items: center; justify-content: space-between;
+    background: var(--surface); border: 1px solid var(--border);
+    border-radius: 10px; padding: 14px 20px; margin-bottom: 24px;
+  }
+  .score-bar .label { font-size: 12px; color: var(--text-dim); text-transform: uppercase; letter-spacing: 2px; }
+  .score-bar .val { font-size: 22px; font-weight: 800; color: var(--accent); }
+
+  /* Buttons */
+  .btn {
+    display: inline-block; padding: 14px 32px; border-radius: 8px;
+    font-size: 14px; font-weight: 700; letter-spacing: 1px;
+    text-transform: uppercase; cursor: pointer; border: none;
+    font-family: 'Inter', sans-serif; transition: all 0.2s;
+  }
+  .btn-primary {
+    background: var(--accent); color: #000;
+  }
+  .btn-primary:hover { filter: brightness(1.15); }
+  .btn-outline {
+    background: transparent; color: var(--accent);
+    border: 1px solid var(--accent);
+  }
+  .btn-outline:hover { background: var(--accent-glow); }
+  .btn:disabled { opacity: 0.35; cursor: not-allowed; }
+
+  .btn-row { display: flex; gap: 12px; margin-top: 24px; flex-wrap: wrap; }
+
+  /* Claim Code */
+  .claim-box {
+    text-align: center; padding: 30px;
+    background: var(--surface); border: 2px solid var(--accent);
+    border-radius: 12px; margin: 24px 0;
+  }
+  .claim-box .cl-label {
+    font-size: 11px; letter-spacing: 4px; text-transform: uppercase;
+    color: var(--text-dim); margin-bottom: 10px;
+  }
+  .claim-box .code {
+    font-size: clamp(22px, 5vw, 36px); font-weight: 900;
+    color: var(--accent); letter-spacing: 3px; font-family: monospace;
+  }
+  .claim-box .cl-note {
+    font-size: 12px; color: var(--text-dim); margin-top: 10px;
+  }
+
+  /* Landing */
+  #landing { text-align: center; padding-top: 50px; }
+  #landing .intro-text {
+    max-width: 600px; margin: 0 auto 30px; font-size: 15px;
+    color: var(--text-dim); line-height: 1.7;
+  }
+  .level-select {
+    display: flex; flex-direction: column; gap: 14px;
+    max-width: 480px; margin: 0 auto;
+  }
+  .level-card {
+    background: var(--surface); border: 1px solid var(--border);
+    border-radius: 10px; padding: 20px 24px; text-align: left;
+    cursor: pointer; transition: all 0.2s;
+  }
+  .level-card:hover { border-color: var(--accent); transform: translateY(-2px); }
+  .level-card .lc-num {
+    font-size: 11px; letter-spacing: 3px; text-transform: uppercase;
+    color: var(--accent); font-weight: 700; margin-bottom: 4px;
+  }
+  .level-card .lc-title { font-size: 17px; font-weight: 700; margin-bottom: 4px; }
+  .level-card .lc-desc { font-size: 13px; color: var(--text-dim); }
+  .level-card.completed-card { border-color: var(--green); }
+  .level-card.completed-card .lc-num { color: var(--green); }
+  .level-card .check { color: var(--green); float: right; font-size: 18px; }
+
+  /* Final */
+  #final { text-align: center; padding-top: 40px; }
+  .final-grade {
+    font-size: 64px; font-weight: 900; color: var(--accent); margin: 16px 0 6px;
+  }
+  .final-subtitle { color: var(--text-dim); font-size: 14px; margin-bottom: 28px; }
+  .final-quote {
+    font-style: italic; color: var(--text-dim); font-size: 15px;
+    max-width: 520px; margin: 0 auto 28px; line-height: 1.7;
+    border-left: 3px solid var(--accent-dim); padding-left: 18px;
+    text-align: left;
+  }
+  .branding { margin-top: 40px; font-size: 12px; color: var(--text-dim); letter-spacing: 2px; text-transform: uppercase; }
+
+  /* Drag-drop (Level 3) */
+  .bucket-area {
+    display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin-top: 16px;
+  }
+  @media(max-width:600px){ .bucket-area { grid-template-columns: 1fr; } }
+  .bucket {
+    background: var(--surface2); border: 2px dashed var(--border);
+    border-radius: 10px; padding: 16px; min-height: 120px;
+    transition: border-color 0.2s;
+  }
+  .bucket.drag-over { border-color: var(--accent); }
+  .bucket-label {
+    font-size: 12px; letter-spacing: 2px; text-transform: uppercase;
+    color: var(--text-dim); margin-bottom: 10px; font-weight: 700;
+  }
+  .drag-item {
+    background: var(--surface3); border: 1px solid var(--border);
+    border-radius: 6px; padding: 10px 14px; margin-bottom: 8px;
+    font-size: 13px; cursor: grab; transition: all 0.2s;
+    user-select: none; line-height: 1.4;
+  }
+  .drag-item:active { cursor: grabbing; }
+  .drag-item.placed { opacity: 0.5; cursor: default; }
+  .drag-source { margin-bottom: 16px; }
+  .drag-item.correct-place { border-color: var(--green); background: var(--green-dim); }
+  .drag-item.wrong-place { border-color: var(--red); background: var(--red-dim); }
+
+  /* Model Output Display */
+  .model-display {
+    background: #0d1117; border: 1px solid #30363d;
+    border-radius: 8px; padding: 18px; margin: 14px 0;
+    font-family: 'Courier New', monospace; font-size: 13px;
+    line-height: 1.7;
+  }
+  .model-display .md-label {
+    color: #58a6ff; font-size: 11px; letter-spacing: 2px;
+    text-transform: uppercase; margin-bottom: 8px;
+  }
+  .model-display .md-row { display: flex; justify-content: space-between; padding: 2px 0; }
+  .model-display .md-key { color: #8b949e; }
+  .model-display .md-val { color: #f0f6fc; font-weight: 600; }
+  .model-display .md-val.highlight { color: var(--accent); }
+
+  /* Responsive */
+  @media(max-width: 500px) {
+    .scenario-card { padding: 18px; }
+    .btn-row { flex-direction: column; }
+    .btn { width: 100%; text-align: center; }
+  }
+</style>
+</head>
+<body>
+<div class="grain"></div>
+
+<!-- HEADER -->
+<div class="header">
+  <div class="header-track">Track 301 &middot; Module 4 &middot; Lesson 3</div>
+  <h1>Model Risk & <span>False Confidence</span></h1>
+  <p>When the numbers stop thinking for you.</p>
+</div>
+
+<!-- PROGRESS -->
+<div class="progress-wrap">
+  <div class="progress-labels">
+    <span id="plbl1" class="active">Level 1</span>
+    <span id="plbl2">Level 2</span>
+    <span id="plbl3">Level 3</span>
+  </div>
+  <div class="progress-bar"><div class="progress-fill" id="progressFill" style="width:0%"></div></div>
+</div>
+
+<!-- ==================== LANDING ==================== -->
+<div class="screen active" id="landing">
+  <p class="intro-text">
+    The most dangerous moment in modeling doesn't come from disagreement. It comes from <strong>agreement</strong>&nbsp;&mdash; when the output feels precise, the logic looks clean, and everyone in the room stops questioning.<br><br>
+    This game trains you to spot false confidence, resist overfitting traps, and think like an executive who never confuses <strong>confidence with correctness</strong>.
+  </p>
+  <div class="level-select">
+    <div class="level-card" onclick="startLevel(1)" id="lcard1">
+      <div class="lc-num">Level 1</div>
+      <div class="lc-title">The Precision Trap</div>
+      <div class="lc-desc">Spot false precision in model outputs using real player projections.</div>
+    </div>
+    <div class="level-card" onclick="startLevel(2)" id="lcard2">
+      <div class="lc-num">Level 2</div>
+      <div class="lc-title">The Overfitting Detective</div>
+      <div class="lc-desc">Identify models that explain the past too well&mdash;and the future terribly.</div>
+    </div>
+    <div class="level-card" onclick="startLevel(3)" id="lcard3">
+      <div class="lc-num">Level 3</div>
+      <div class="lc-title">The Executive Decision Room</div>
+      <div class="lc-desc">Challenge model authority and make decisions under real uncertainty.</div>
+    </div>
+  </div>
+</div>
+
+<!-- ==================== LEVEL 1 ==================== -->
+<div class="screen" id="level1">
+  <span class="level-badge l1">Level 1</span>
+  <div class="level-title">The Precision Trap</div>
+  <div class="level-sub">Models love decimal points. Your job is to see through them. Evaluate real player projections and identify when precision is masking uncertainty.</div>
+  <div class="score-bar">
+    <div><span class="label">Score</span></div>
+    <div><span class="val" id="score1">0 / 0</span></div>
+  </div>
+  <div id="l1-questions"></div>
+  <div class="btn-row" id="l1-next-row" style="display:none;">
+    <button class="btn btn-primary" id="l1-next-btn" onclick="nextQ(1)">Next Question</button>
+  </div>
+</div>
+
+<!-- ==================== LEVEL 2 ==================== -->
+<div class="screen" id="level2">
+  <span class="level-badge l2">Level 2</span>
+  <div class="level-title">The Overfitting Detective</div>
+  <div class="level-sub">These models all look great on paper. Your job: figure out which ones are dangerously overfit to the past.</div>
+  <div class="score-bar">
+    <div><span class="label">Score</span></div>
+    <div><span class="val" id="score2">0 / 0</span></div>
+  </div>
+  <div id="l2-questions"></div>
+  <div class="btn-row" id="l2-next-row" style="display:none;">
+    <button class="btn btn-primary" id="l2-next-btn" onclick="nextQ(2)">Next Question</button>
+  </div>
+</div>
+
+<!-- ==================== LEVEL 3 ==================== -->
+<div class="screen" id="level3">
+  <span class="level-badge l3">Level 3</span>
+  <div class="level-title">The Executive Decision Room</div>
+  <div class="level-sub">You're in the front office. The model has spoken. Everyone is nodding. Your job: ask the right question before committing.</div>
+  <div class="score-bar">
+    <div><span class="label">Score</span></div>
+    <div><span class="val" id="score3">0 / 0</span></div>
+  </div>
+  <div id="l3-questions"></div>
+  <div class="btn-row" id="l3-next-row" style="display:none;">
+    <button class="btn btn-primary" id="l3-next-btn" onclick="nextQ(3)">Next Question</button>
+  </div>
+</div>
+
+<!-- ==================== LEVEL COMPLETE ==================== -->
+<div class="screen" id="levelComplete">
+  <div style="text-align:center">
+    <div id="lc-badge"></div>
+    <div class="level-title" id="lc-title"></div>
+    <div style="font-size:48px;font-weight:900;color:var(--accent);margin:12px 0" id="lc-score"></div>
+    <div class="level-sub" id="lc-msg"></div>
+    <div class="claim-box" id="lc-claim-box">
+      <div class="cl-label">Claim Code</div>
+      <div class="code" id="lc-code"></div>
+      <div class="cl-note">Screenshot this code to verify completion.</div>
+    </div>
+    <div class="btn-row" style="justify-content:center">
+      <button class="btn btn-primary" onclick="goHome()">Back to Levels</button>
+    </div>
+  </div>
+</div>
+
+<!-- ==================== FINAL ==================== -->
+<div class="screen" id="final">
+  <div class="header-track">All Levels Complete</div>
+  <div class="level-title">Track 301 &mdash; Mastery Achieved</div>
+  <div class="final-grade" id="finalGrade"></div>
+  <div class="final-subtitle" id="finalSub"></div>
+  <div class="final-quote">
+    "Models are powerful because they simplify. They are dangerous because they convince. Mastery is not about building better spreadsheets&nbsp;&mdash; it's about knowing when the spreadsheet has gone too quiet."
+  </div>
+  <div class="claim-box">
+    <div class="cl-label">All Claim Codes</div>
+    <div id="allCodes" style="margin-top:8px"></div>
+  </div>
+  <div class="branding" style="margin-top:30px">Brayden White &middot; BOW Sports Capital</div>
+</div>
+
+<script>
+// ===================== DATA =====================
+
+const CLAIM_CODES = {
+  1: "PRECISION-7X3Q",
+  2: "OVERFIT-9K2M",
+  3: "EXEC-MIND-4R8W"
+};
+
+const L1 = [
+  {
+    context: `Your analytics department presents a projection for <strong>Zion Williamson's</strong> 2024-25 season. The model output reads:<br><br>
+    <em>"Projected games played: 68.4 &nbsp;|&nbsp; PPG: 26.7 &nbsp;|&nbsp; Win Shares: 9.2"</em><br><br>
+    Zion has played 29, 33, and 70 games in his previous three seasons due to recurring foot and hamstring injuries.`,
+    question: "What is the biggest red flag in this projection?",
+    options: [
+      "The PPG projection of 26.7 is too high based on his career average.",
+      "The model projects 68.4 games with false precision for a player with extreme availability volatility.",
+      "Win Shares of 9.2 is unrealistic for someone on the Pelicans.",
+      "The model should have projected exactly 70 games based on his most recent season."
+    ],
+    correct: 1,
+    feedback: "The decimal-point precision of '68.4 games' creates an illusion of certainty for a player whose availability has ranged from 29 to 70 games. A responsible projection would present a wide range (40-72 games) rather than a pinpoint number. Precision is not accuracy."
+  },
+  {
+    context: `A model evaluating <strong>Russell Westbrook's</strong> trade value in 2022 outputs:<br><br>
+    <em>"Estimated surplus value: -$3.47M per season &nbsp;|&nbsp; Probability of positive impact in new system: 34.2%"</em><br><br>
+    Westbrook was coming off a historically volatile stretch: triple-double averages alongside league-worst efficiency in key metrics, with three different team contexts in three years.`,
+    question: "Why should an executive be skeptical of the 34.2% probability figure?",
+    options: [
+      "34.2% is too low — Westbrook is a future Hall of Famer.",
+      "The model can't reliably estimate fit probability to the tenth of a percent when the variable is human behavior in an unknown system.",
+      "Probability should never be used in player evaluation.",
+      "The number should be rounded to 34% for cleaner reporting."
+    ],
+    correct: 1,
+    feedback: "Estimating 'probability of positive impact in a new system' to the tenth of a percent implies a level of knowledge about human behavior, coaching chemistry, and role acceptance that no model can have. The false precision (34.2% vs. 'roughly one-in-three') masks the enormous uncertainty underneath."
+  },
+  {
+    context: `The front office is evaluating a max contract extension for <strong>Ja Morant</strong>. The financial model states:<br><br>
+    <em>"Expected revenue impact: +$47.3M over 5 years &nbsp;|&nbsp; Championship probability increase: +6.8%"</em><br><br>
+    This was generated before the 2023 off-court suspension. The model includes zero behavioral risk variables.`,
+    question: "What does this projection fundamentally fail to account for?",
+    options: [
+      "Ja Morant isn't worth a max contract based on on-court performance alone.",
+      "The model treats a human being as a stable asset with no behavioral variance, then outputs precise financial figures as if that assumption is safe.",
+      "Championship probability should be calculated per-season, not cumulative.",
+      "Revenue impact models are inherently useless in the NBA."
+    ],
+    correct: 1,
+    feedback: "The model projects $47.3M in revenue impact and a +6.8% championship boost — but includes zero behavioral risk variables. It treats a human as a fixed, predictable asset. The precision of the output makes the assumption invisible: that nothing unexpected will happen over five years. That's not a model — it's a fantasy."
+  },
+  {
+    context: `A projection system used by an NFL front office estimates <strong>Deshaun Watson's</strong> 2023 season:<br><br>
+    <em>"Projected passer rating: 96.3 &nbsp;|&nbsp; Completion %: 65.8 &nbsp;|&nbsp; Yards per attempt: 7.94"</em><br><br>
+    Watson had played in just 6 games over the prior 3 seasons combined, after sitting out 2021 entirely and being suspended for 11 games in 2022.`,
+    question: "What makes these projections dangerously misleading?",
+    options: [
+      "Watson's career numbers suggest he should be projected even higher than 96.3 passer rating.",
+      "The model defaults to career peak performance while ignoring that 3 years of inactivity creates unpredictable rust, rhythm loss, and physical regression.",
+      "Passer rating is a flawed metric and shouldn't be used at all.",
+      "The model is fine — it correctly uses historical data to project future output."
+    ],
+    correct: 1,
+    feedback: "Watson played 6 games in 3 years. Projecting '96.3 passer rating' and '7.94 yards per attempt' treats his 2020 peak as transferable to 2023 with no discount for unprecedented inactivity. The precision of these numbers makes them look reliable — but the assumption underneath (that he'll play like he did before the layoff) is wildly uncertain."
+  },
+  {
+    context: `A baseball front office is evaluating <strong>Jacob deGrom's</strong> contract value after he signed with the Texas Rangers. Their model states:<br><br>
+    <em>"Projected WAR: 5.3 per 162 games &nbsp;|&nbsp; Expected innings: 174.2 &nbsp;|&nbsp; Cost per WAR: $6.1M"</em><br><br>
+    deGrom had thrown a combined 152.1 innings over the previous 3 seasons due to UCL and stress reaction injuries.`,
+    question: "Which aspect of this model output should concern you most?",
+    options: [
+      "5.3 WAR per 162 games is clearly too high — deGrom was declining.",
+      "The model projects 174.2 innings as if availability is predictable for a pitcher who averaged 50.7 innings per year over his last 3 seasons.",
+      "Cost per WAR at $6.1M is actually a good deal for an ace.",
+      "The model should use ERA instead of WAR for pitchers."
+    ],
+    correct: 1,
+    feedback: "The model projects 174.2 innings — a decimal point of false precision for a pitcher who threw 92, 15.1, and 45 innings in his previous three seasons. That '174.2' number looks like a data-driven estimate. It's actually a bet on health disguised as a projection. Every downstream number (WAR, cost-per-WAR) inherits this fragile assumption."
+  }
+];
+
+const L2 = [
+  {
+    context: `The Cleveland Browns built an internal evaluation model in 2017 that weighted "quarterback athleticism + arm strength + age" heavily. Back-testing the model against past draft picks, it achieved 89% accuracy in identifying which QBs became starters.<br><br>
+    Based on this model, the team cycled through aggressive QB investments including <strong>Baker Mayfield (2018, #1 overall)</strong> and later moved assets for <strong>Deshaun Watson</strong>, confident their system could identify and develop elite QB play.`,
+    question: "What overfitting pattern is most evident here?",
+    options: [
+      "The model overvalued age as a predictor and should have ignored it.",
+      "89% back-test accuracy is suspicious — the model was tuned to explain past picks perfectly, but 'athleticism + arm strength' can't capture coaching fit, organizational stability, or psychological factors that actually determine NFL QB success.",
+      "The Browns should have simply drafted a different position instead of QB.",
+      "Baker Mayfield was actually a good pick — the model was correct."
+    ],
+    correct: 1,
+    feedback: "89% back-test accuracy is a hallmark of overfitting. The model was reverse-engineered to explain which QBs succeeded historically — but the variables it used (athleticism, arm strength, age) can't model the things that actually determine success in Cleveland: coaching turnover, organizational dysfunction, and psychological resilience. The model explained yesterday perfectly and tomorrow terribly."
+  },
+  {
+    context: `An MLB team built an aging-curve model that projected <strong>Max Scherzer</strong> and <strong>Justin Verlander's</strong> value when they signed big contracts in their late 30s. The model was trained on pitchers from 2000–2018 and showed:<br><br>
+    <em>"Elite pitchers decline gradually — approximately 0.3 WAR per year after age 34. Health probability remains above 70% through age 39."</em><br><br>
+    The training data was dominated by the steroid and pre-analytics era, when pitch counts, usage, and training were fundamentally different.`,
+    question: "Why is this model likely overfit to its training data?",
+    options: [
+      "The model's sample size is too small to draw any conclusions.",
+      "Scherzer and Verlander are outliers who defy all aging models.",
+      "The model learned aging patterns from a fundamentally different era — pitch usage, velocity demands, and workload management have changed so dramatically that 2000–2018 aging curves can't predict 2023+ outcomes.",
+      "0.3 WAR per year decline is actually the correct number for all elite pitchers."
+    ],
+    correct: 2,
+    feedback: "The model was trained on data from an era with different pitch mixes (fewer sliders, less max-effort), different usage patterns, and different physical demands. Applying 2000-2018 aging curves to modern pitchers is classic overfitting: the model explains the past perfectly because it was built on that past — but the environment has fundamentally changed."
+  },
+  {
+    context: `An NBA analytics team created a 'star aggregation' model showing that combining multiple top-15 players maximizes championship probability. The model was back-tested against every title winner from 1990-2019 and showed:<br><br>
+    <em>"Teams with 2+ All-NBA players won 73% of championships. Adding a third All-NBA player increases title odds by 22%."</em><br><br>
+    Based partly on this logic, the <strong>Los Angeles Lakers</strong> paired <strong>LeBron James, Anthony Davis, and Russell Westbrook</strong> in 2021.`,
+    question: "Where does this model's logic break down?",
+    options: [
+      "LeBron was too old for the model to apply to him.",
+      "The model correctly identified star aggregation as the key to winning — the Lakers were just unlucky with injuries.",
+      "The historical correlation between star counts and titles doesn't capture fit costs, role compression, defensive weaknesses, or age-curve timing — it overfit to outcomes without modeling the mechanism.",
+      "Three All-NBA players should have been enough — the coaching was the real problem."
+    ],
+    correct: 2,
+    feedback: "The model found a historical correlation (more stars = more titles) and presented it as a causal mechanism. But it never modeled WHY stars won — fit, complementary skills, defensive balance, shared health windows. The Westbrook-LeBron-AD trio had star power but catastrophic fit problems the model couldn't see because it was overfit to counting stars, not understanding how they work together."
+  },
+  {
+    context: `A team's draft model was trained on combine data from 2005-2020 and found:<br><br>
+    <em>"Wide receivers who run a sub-4.4 forty at 6'0\"+ have a 62% hit rate as NFL starters."</em><br><br>
+    The model helped justify selecting several athletic freaks in early rounds. In the 2020-2023 draft classes, route-running technicians like <strong>Amon-Ra St. Brown</strong> (4.51 forty) and <strong>Puka Nacua</strong> (4.52 forty) outperformed many faster, taller prospects.`,
+    question: "What does this reveal about the model?",
+    options: [
+      "The model was fundamentally correct — speed still matters, and St. Brown and Nacua are exceptions.",
+      "The 62% hit rate was built on an era where the NFL offense favored deep-ball athleticism; as schemes shifted to short-area quickness and separation technique, the model's assumptions aged out while its confidence remained frozen.",
+      "Combine metrics should be removed from all draft models immediately.",
+      "The model needed to lower its threshold to sub-4.5 to capture more receivers."
+    ],
+    correct: 1,
+    feedback: "The model learned a real pattern from 2005-2020: speed + size correlated with success. But offensive schemes evolved — more slot usage, more RPOs, more short-area separation routes. The model's 62% confidence was frozen in a past where deep speed was king. Players like St. Brown and Nacua succeeded because the game changed, but the model didn't. That's overfitting to an era, not to truth."
+  },
+  {
+    context: `A soccer analytics firm built a transfer valuation model trained on Premier League transfers from 2010-2019. It identified:<br><br>
+    <em>"Players with 15+ G+A per season in a top-5 league, aged 23-27, average a transfer surplus of €18.2M within 2 years."</em><br><br>
+    A club used this model to justify signing a high-output attacker from Ligue 1. The player flopped — different pressing demands, physical intensity, and tactical systems made his output non-transferable.`,
+    question: "What overfitting error did the model make?",
+    options: [
+      "The model should have required 20+ G+A instead of 15+ to filter for truly elite attackers.",
+      "Ligue 1 players always struggle in the Premier League, so the model should have excluded them entirely.",
+      "The model treated 'goals + assists in a top-5 league' as a universal quality signal, but production is context-dependent — it overfit to the statistic without modeling the environment that produced it.",
+      "The transfer market has too much randomness for any model to work."
+    ],
+    correct: 2,
+    feedback: "The model equated 'G+A in a top-5 league' with transferable quality. But goals in Ligue 1's lower defensive intensity don't predict output against Premier League pressing systems. The model overfit to a number (G+A) without understanding the context that generated it — and its confident €18.2M surplus figure made the assumption invisible."
+  }
+];
+
+const L3 = [
+  {
+    context: `It's 2021. You're in the <strong>Los Angeles Lakers</strong> front office. The analytics team presents a model showing:<br><br>
+    <div class="model-display">
+      <div class="md-label">Championship Probability Model</div>
+      <div class="md-row"><span class="md-key">LeBron + AD + Westbrook lineup:</span> <span class="md-val highlight">+14.3% title probability</span></div>
+      <div class="md-row"><span class="md-key">Offensive rating boost:</span> <span class="md-val">+3.7 pts/100</span></div>
+      <div class="md-row"><span class="md-key">Regular season win projection:</span> <span class="md-val">52.6 wins</span></div>
+      <div class="md-row"><span class="md-key">Model confidence:</span> <span class="md-val highlight">HIGH</span></div>
+    </div>
+    The room is excited. LeBron wants it. The GM is ready to pull the trigger on the Westbrook trade.`,
+    question: "As the executive who must approve this trade, what is the FIRST question you should ask?",
+    options: [
+      "\"What's Westbrook's True Shooting percentage in the playoffs?\"",
+      "\"What does the model assume about all three stars being healthy simultaneously, and what happens to the projection if any one of them misses 20+ games?\"",
+      "\"Can we get a fourth star to increase the probability even more?\"",
+      "\"What does Westbrook's agent say about his willingness to accept a reduced role?\""
+    ],
+    correct: 1,
+    feedback: "The model shows +14.3% title probability — but at what availability assumption? LeBron (age 36), AD (injury history), and Westbrook (33) sharing the court enough to matter was the load-bearing assumption. If any one missed significant time, the depth sacrificed to acquire Westbrook made the team WORSE. The right executive question exposes the model's hidden assumption."
+  },
+  {
+    context: `You're the GM of the <strong>New York Mets</strong> in the 2022 offseason. Owner Steve Cohen wants to win now. The analytics department shows:<br><br>
+    <div class="model-display">
+      <div class="md-label">Roster Projection: 2023-2025</div>
+      <div class="md-row"><span class="md-key">Justin Verlander (age 40):</span> <span class="md-val">3.2 proj. ERA, 28 starts</span></div>
+      <div class="md-row"><span class="md-key">Max Scherzer (age 38):</span> <span class="md-val">3.0 proj. ERA, 30 starts</span></div>
+      <div class="md-row"><span class="md-key">Combined contract cost:</span> <span class="md-val">$86.7M/year</span></div>
+      <div class="md-row"><span class="md-key">Projected win contribution:</span> <span class="md-val highlight">+8.4 WAR combined</span></div>
+      <div class="md-row"><span class="md-key">Downside scenario:</span> <span class="md-val">6.1 WAR (still elite)</span></div>
+    </div>
+    The model's "downside" assumes gradual decline and minor injury. Everyone around the table loves the plan.`,
+    question: "What critical challenge should you raise before approving $86.7M/year for two 38+ year-old pitchers?",
+    options: [
+      "\"Can we negotiate the contracts down by 10%?\"",
+      "\"What does the model define as 'downside'? Does it include a scenario where BOTH pitchers suffer major injuries in the same season? Because our downside scenario needs to model cascading failure, not just gentle decline.\"",
+      "\"What are Verlander and Scherzer's spin rate trends?\"",
+      "\"Should we sign a third ace to hedge our bets?\""
+    ],
+    correct: 1,
+    feedback: "The model's 'downside' of 6.1 WAR still assumes both pitchers mostly stay healthy with gradual decline. But when you invest $86.7M/year in two pitchers aged 38+, your real downside is both breaking down simultaneously — which actually happened. Scherzer had a shoulder injury, Verlander was traded mid-season. The model's worst case wasn't worst enough. Executive-level thinking demands you stress-test the assumptions, not just the numbers."
+  },
+  {
+    context: `You're advising the <strong>Cleveland Browns</strong> front office in early 2022. The team is considering trading for <strong>Deshaun Watson</strong> and offering a fully guaranteed $230M contract. The analytics team presents:<br><br>
+    <div class="model-display">
+      <div class="md-label">Franchise QB Impact Model</div>
+      <div class="md-row"><span class="md-key">Watson career passer rating:</span> <span class="md-val">104.5 (elite)</span></div>
+      <div class="md-row"><span class="md-key">Win probability boost vs. current QB room:</span> <span class="md-val highlight">+4.2 wins/season</span></div>
+      <div class="md-row"><span class="md-key">Playoff probability increase:</span> <span class="md-val">+38%</span></div>
+      <div class="md-row"><span class="md-key">Revenue impact (5 yr):</span> <span class="md-val">+$112M</span></div>
+      <div class="md-row"><span class="md-key">Model assumption:</span> <span class="md-val">Watson plays 16+ games per season</span></div>
+    </div>
+    The model assumes Watson will play a near-full schedule every year. He hasn't played a game in over a year, faces a potential suspension, and is changing teams for the first time.`,
+    question: "What is the executive-level response to this presentation?",
+    options: [
+      "\"The numbers are compelling — let's move forward quickly before another team gets him.\"",
+      "\"I want to see three different scenarios: Watson plays 16 games, Watson plays 10 games, and Watson plays 6 games per year. Show me what a $230M fully guaranteed contract looks like in each scenario — because the model is showing me the best case and calling it the base case.\"",
+      "\"Let's offer $200M instead of $230M to reduce risk.\"",
+      "\"Can we add performance incentives to the contract to protect ourselves?\""
+    ],
+    correct: 1,
+    feedback: "The model assumes 16+ games per year for a player who hasn't played in over a year, faces suspension, and is changing teams. That's not a base case — it's a best case disguised as a base case. An executive demands scenario analysis: what does $230M fully guaranteed look like when he plays 6 games? Because that's exactly what happened in 2023. The model's confidence became the organization's trap."
+  },
+  {
+    context: `You're a front office executive for an NFL team. It's draft night. Your analytics model ranks the top QB prospect at pick #3 with this output:<br><br>
+    <div class="model-display">
+      <div class="md-label">Draft Prospect Evaluation: QB-A</div>
+      <div class="md-row"><span class="md-key">Composite grade:</span> <span class="md-val highlight">94.7 / 100</span></div>
+      <div class="md-row"><span class="md-key">Pro comparison:</span> <span class="md-val">Patrick Mahomes (87% match)</span></div>
+      <div class="md-row"><span class="md-key">Bust probability:</span> <span class="md-val">8.3%</span></div>
+      <div class="md-row"><span class="md-key">Expected career AV:</span> <span class="md-val">62.4</span></div>
+    </div>
+    The entire scouting department is aligned. Your head coach loves the pick. The model and the humans agree.`,
+    question: "Everyone agrees — model and scouts. What should make you MOST uncomfortable?",
+    options: [
+      "Nothing — when scouts and models agree, you should be confident.",
+      "The 'Patrick Mahomes (87% match)' comparison — because reducing a unique human to a percentage similarity with another unique human is the model giving you false comfort through familiarity. And a 94.7 grade with 8.3% bust rate creates confidence that the model's own methodology can't support for a sample size this small.",
+      "You should be concerned about the QB's arm strength specifically.",
+      "The pick is too early — you should trade back to accumulate more picks."
+    ],
+    correct: 1,
+    feedback: "When everyone agrees, that's precisely when you need to push hardest. A '94.7 grade' implies an impossible level of measurement precision for predicting human performance. An '87% Mahomes match' turns a unique human into a statistical echo of another unique human. An '8.3% bust rate' implies the model has seen enough similar prospects to calculate failure to the decimal — it hasn't. The consensus + precision combination is exactly when judgment shuts off. That's the moment this lesson is about."
+  },
+  {
+    context: `You're in the <strong>Philadelphia 76ers</strong> front office evaluating whether to build around <strong>Joel Embiid</strong> long-term. The model shows:<br><br>
+    <div class="model-display">
+      <div class="md-label">Franchise Cornerstone Model</div>
+      <div class="md-row"><span class="md-key">Embiid championship probability (next 4 yrs):</span> <span class="md-val highlight">41.6%</span></div>
+      <div class="md-row"><span class="md-key">MVP-caliber seasons remaining:</span> <span class="md-val">2.8</span></div>
+      <div class="md-row"><span class="md-key">Playoff games per postseason (proj.):</span> <span class="md-val">14.3</span></div>
+      <div class="md-row"><span class="md-key">Co-star fit optimization:</span> <span class="md-val">Tyrese Maxey (92% compatible)</span></div>
+    </div>
+    Embiid has missed significant playoff time due to injury in multiple postseasons. His knee issues are well-documented. The model's health assumption: "available for 75% of playoff games."`,
+    question: "What is the most dangerous number in this output?",
+    options: [
+      "The 41.6% championship probability — because it's built on a 75% playoff availability assumption for a player whose postseason history shows far lower availability, and every other number in the model cascades from that fragile foundation.",
+      "The 2.8 MVP-caliber seasons — that's too pessimistic for a player of Embiid's talent.",
+      "The 92% compatibility rating with Maxey — on-court chemistry can't be measured.",
+      "14.3 playoff games per postseason is actually a reasonable estimate."
+    ],
+    correct: 0,
+    feedback: "41.6% championship probability is the load-bearing number — and it sits on top of a 75% playoff availability assumption that Embiid's actual postseason history doesn't support. He's missed critical playoff games to orbital fractures, torn ligaments, and knee issues. If availability drops to 50%, every number in this model collapses. The precision of '41.6%' makes you forget it's built on an assumption the player's own body has repeatedly contradicted."
+  }
+];
+
+// ===================== STATE =====================
+let state = {
+  currentLevel: 0,
+  currentQ: 0,
+  scores: { 1: 0, 2: 0, 3: 0 },
+  totals: { 1: L1.length, 2: L2.length, 3: L3.length },
+  completed: { 1: false, 2: false, 3: false },
+  answered: { 1: [], 2: [], 3: [] }
+};
+
+function getLevelData(l) { return l === 1 ? L1 : l === 2 ? L2 : L3; }
+
+// ===================== NAVIGATION =====================
+function showScreen(id) {
+  document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
+  document.getElementById(id).classList.add('active');
+}
+
+function updateProgress() {
+  let done = (state.completed[1] ? 1 : 0) + (state.completed[2] ? 1 : 0) + (state.completed[3] ? 1 : 0);
+  let pct = (done / 3) * 100;
+  document.getElementById('progressFill').style.width = pct + '%';
+  [1,2,3].forEach(i => {
+    document.getElementById('plbl' + i).classList.toggle('active', state.completed[i]);
+  });
+}
+
+function goHome() {
+  showScreen('landing');
+  [1,2,3].forEach(i => {
+    let card = document.getElementById('lcard' + i);
+    if (state.completed[i]) {
+      card.classList.add('completed-card');
+      if (!card.querySelector('.check')) {
+        card.insertAdjacentHTML('afterbegin', '<span class="check">&#10003;</span>');
+      }
+    }
+  });
+  if (state.completed[1] && state.completed[2] && state.completed[3]) {
+    showFinal();
+  }
+}
+
+function showFinal() {
+  let total = state.scores[1] + state.scores[2] + state.scores[3];
+  let max = state.totals[1] + state.totals[2] + state.totals[3];
+  let pct = Math.round((total / max) * 100);
+  document.getElementById('finalGrade').textContent = pct + '%';
+  let msg = pct >= 90 ? 'Executive-Level Thinker. You never confuse confidence with correctness.' :
+            pct >= 70 ? 'Strong analytical skeptic. You see through most model traps.' :
+            pct >= 50 ? 'Developing judgment. Keep questioning the numbers.' :
+            'The models have your number — for now. Review the lesson and try again.';
+  document.getElementById('finalSub').textContent = total + ' / ' + max + ' correct — ' + msg;
+  let codesHTML = '';
+  [1,2,3].forEach(i => {
+    codesHTML += `<div style="margin:8px 0;font-family:monospace;font-size:18px;color:var(--accent);letter-spacing:2px;">Level ${i}: <strong>${CLAIM_CODES[i]}</strong></div>`;
+  });
+  document.getElementById('allCodes').innerHTML = codesHTML;
+  showScreen('final');
+}
+
+// ===================== LEVEL START =====================
+function startLevel(level) {
+  state.currentLevel = level;
+  state.currentQ = 0;
+  state.scores[level] = 0;
+  state.answered[level] = [];
+  document.getElementById('score' + level).textContent = '0 / 0';
+  document.getElementById('l' + level + '-questions').innerHTML = '';
+  document.getElementById('l' + level + '-next-row').style.display = 'none';
+  showScreen('level' + level);
+  renderQuestion(level);
+}
+
+// ===================== RENDER QUESTION =====================
+function renderQuestion(level) {
+  let data = getLevelData(level);
+  let idx = state.currentQ;
+  let q = data[idx];
+  let container = document.getElementById('l' + level + '-questions');
+  container.innerHTML = '';
+
+  let html = `<div class="scenario-card" id="qcard-${level}-${idx}">
+    <div class="q-num">Scenario ${idx + 1} of ${data.length}</div>
+    <div class="context">${q.context}</div>
+    <div class="question">${q.question}</div>
+    <div class="options">`;
+  q.options.forEach((opt, i) => {
+    html += `<button class="option-btn" onclick="answer(${level},${idx},${i})" id="opt-${level}-${idx}-${i}">${opt}</button>`;
+  });
+  html += `</div><div class="feedback" id="fb-${level}-${idx}"></div></div>`;
+  container.innerHTML = html;
+  document.getElementById('l' + level + '-next-row').style.display = 'none';
+}
+
+// ===================== ANSWER =====================
+function answer(level, qIdx, chosen) {
+  if (state.answered[level].includes(qIdx)) return;
+  state.answered[level].push(qIdx);
+
+  let data = getLevelData(level);
+  let q = data[qIdx];
+  let isCorrect = chosen === q.correct;
+
+  if (isCorrect) state.scores[level]++;
+  document.getElementById('score' + level).textContent = state.scores[level] + ' / ' + (qIdx + 1);
+
+  // Lock & highlight options
+  q.options.forEach((_, i) => {
+    let btn = document.getElementById(`opt-${level}-${qIdx}-${i}`);
+    btn.classList.add('locked');
+    if (i === q.correct) btn.classList.add('correct');
+    else if (i === chosen && !isCorrect) btn.classList.add('wrong');
+  });
+
+  // Feedback
+  let fb = document.getElementById(`fb-${level}-${qIdx}`);
+  fb.className = 'feedback show ' + (isCorrect ? 'correct-fb' : 'wrong-fb');
+  fb.innerHTML = (isCorrect ? '<strong>Correct.</strong> ' : '<strong>Not quite.</strong> ') + q.feedback;
+
+  // Show next button
+  let nextRow = document.getElementById('l' + level + '-next-row');
+  let nextBtn = document.getElementById('l' + level + '-next-btn');
+  nextRow.style.display = 'flex';
+
+  if (qIdx + 1 >= data.length) {
+    nextBtn.textContent = 'Complete Level';
+    nextBtn.onclick = function() { completeLevel(level); };
+  } else {
+    nextBtn.textContent = 'Next Scenario';
+    nextBtn.onclick = function() { nextQ(level); };
+  }
+}
+
+function nextQ(level) {
+  state.currentQ++;
+  renderQuestion(level);
+}
+
+// ===================== LEVEL COMPLETE =====================
+function completeLevel(level) {
+  state.completed[level] = true;
+  updateProgress();
+
+  let names = { 1: 'The Precision Trap', 2: 'The Overfitting Detective', 3: 'The Executive Decision Room' };
+  let badges = { 1: '<span class="level-badge l1">Level 1 Complete</span>', 2: '<span class="level-badge l2">Level 2 Complete</span>', 3: '<span class="level-badge l3">Level 3 Complete</span>' };
+
+  document.getElementById('lc-badge').innerHTML = badges[level];
+  document.getElementById('lc-title').textContent = names[level];
+  document.getElementById('lc-score').textContent = state.scores[level] + ' / ' + state.totals[level];
+
+  let pct = Math.round((state.scores[level] / state.totals[level]) * 100);
+  let msg = pct === 100 ? 'Flawless. You see through the numbers.' :
+            pct >= 80 ? 'Strong performance. Your skepticism is well-calibrated.' :
+            pct >= 60 ? 'Solid start. Review the scenarios you missed.' :
+            'The models fooled you more than they should. Try again.';
+  document.getElementById('lc-msg').textContent = msg;
+
+  let claimBox = document.getElementById('lc-claim-box');
+  if (pct >= 60) {
+    claimBox.style.display = 'block';
+    document.getElementById('lc-code').textContent = CLAIM_CODES[level];
+  } else {
+    claimBox.style.display = 'none';
+  }
+
+  showScreen('levelComplete');
+}
+</script>
+</body>
+</html>
